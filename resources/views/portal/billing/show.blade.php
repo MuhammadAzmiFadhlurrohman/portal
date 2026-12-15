@@ -92,27 +92,28 @@
     <!-- Official Invoice Container -->
     <div class="max-w-3xl mx-auto bg-white rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-900/5 border border-slate-200/80 print-shadow-none relative overflow-hidden">
         
-        <!-- Top Executive Accent Strip -->
-        <div class="h-2 w-full bg-gradient-to-r from-slate-900 via-sky-600 to-cyan-400"></div>
+        <!-- Colored Executive Header -->
+        <div class="bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 text-white p-5 sm:p-10 md:px-12 md:py-9 border-b-4 border-sky-500 relative overflow-hidden">
+            <!-- Subtle Header Glow & Pattern -->
+            <div class="absolute -top-16 -right-16 w-64 h-64 bg-sky-400/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-16 -left-16 w-56 h-56 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(rgba(56,189,248,0.1)_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
 
-        <div class="p-5 sm:p-10 md:p-12 relative">
-            <!-- Subtle Background Decorative Glow -->
-            <div class="absolute top-0 right-0 w-64 h-64 bg-sky-50/70 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
-
-            <!-- Header -->
-            <div class="relative flex flex-col sm:flex-row justify-between items-start gap-5 sm:gap-6 pb-6 sm:pb-8 border-b border-slate-200/80">
+            <div class="relative z-10 flex flex-col sm:flex-row justify-between items-start gap-5 sm:gap-6">
                 <div>
-                    <img src="{{ asset('images/logo/logo-msn.png') }}" alt="PT Media Solusi Network" class="h-10 sm:h-11 w-auto mb-3">
-                    <div class="text-xs text-slate-500 space-y-1">
-                        <p class="font-heading font-extrabold text-slate-800 tracking-wide text-xs sm:text-sm">PT MEDIA SOLUSI NETWORK</p>
-                        <p class="text-slate-500">Internet Service Provider &amp; IT Solutions</p>
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-slate-500">
+                    <div class="inline-block bg-white/95 px-3 py-2 rounded-xl shadow-sm mb-3">
+                        <img src="{{ asset('images/logo/logo-msn.png') }}" alt="PT Media Solusi Network" class="h-8 sm:h-9 w-auto">
+                    </div>
+                    <div class="text-xs text-slate-300 space-y-1">
+                        <p class="font-heading font-extrabold text-white tracking-wide text-xs sm:text-sm">PT MEDIA SOLUSI NETWORK</p>
+                        <p class="text-sky-200/85">Internet Service Provider &amp; IT Solutions</p>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-slate-300">
                             <span class="inline-flex items-center gap-1">
-                                <iconify-icon icon="solar:map-point-linear" class="text-sky-600 text-xs"></iconify-icon>
+                                <iconify-icon icon="solar:map-point-linear" class="text-sky-400 text-xs"></iconify-icon>
                                 Bandung, Jawa Barat — Indonesia
                             </span>
                             <span class="inline-flex items-center gap-1">
-                                <iconify-icon icon="solar:globe-linear" class="text-sky-600 text-xs"></iconify-icon>
+                                <iconify-icon icon="solar:globe-linear" class="text-sky-400 text-xs"></iconify-icon>
                                 www.ptmsn.co.id
                             </span>
                         </div>
@@ -120,18 +121,21 @@
                 </div>
 
                 <div class="text-left sm:text-right w-full sm:w-auto">
-                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider {{ $invoice->is_paid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-rose-50 text-rose-700 border border-rose-200/80' }} mb-2.5">
-                        <span class="w-1.5 h-1.5 rounded-full {{ $invoice->is_paid ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider {{ $invoice->is_paid ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35' : 'bg-rose-500/20 text-rose-300 border border-rose-400/35' }} mb-2.5 backdrop-blur-sm">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $invoice->is_paid ? 'bg-emerald-400' : 'bg-rose-400' }}"></span>
                         <span>{{ $invoice->status_label }}</span>
                     </div>
-                    <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400">Official Invoice</div>
-                    <h1 class="text-lg sm:text-2xl font-black text-slate-900 font-mono tracking-tight mt-0.5">{{ $invoice->invoice_number }}</h1>
-                    <div class="mt-2.5 space-y-1 text-xs text-slate-500">
-                        <p>Tanggal Terbit: <strong class="font-mono text-slate-700">{{ $invoice->date_create?->format('d/m/Y') ?? date('d/m/Y') }}</strong></p>
-                        <p>Jatuh Tempo: <strong class="font-mono text-slate-700">{{ $invoice->due_date?->format('d/m/Y') }}</strong></p>
+                    <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-sky-300/80">Official Invoice</div>
+                    <h1 class="text-lg sm:text-2xl font-black text-white font-mono tracking-tight mt-0.5">{{ $invoice->invoice_number }}</h1>
+                    <div class="mt-2.5 space-y-1 text-xs text-slate-300">
+                        <p>Tanggal Terbit: <strong class="font-mono text-white">{{ $invoice->date_create?->format('d/m/Y') ?? date('d/m/Y') }}</strong></p>
+                        <p>Jatuh Tempo: <strong class="font-mono text-white">{{ $invoice->due_date?->format('d/m/Y') }}</strong></p>
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="p-5 sm:p-10 md:px-12 md:py-8 relative">
 
             <!-- Bill To & Account Details -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-6 border-b border-slate-200/80 text-xs">
@@ -254,27 +258,6 @@
                         <span class="font-heading font-bold text-slate-900 text-sm">Total Tagihan</span>
                         <span class="font-mono font-black text-xl text-sky-600">{{ $invoice->formatted_total }}</span>
                     </div>
-                </div>
-            </div>
-
-            <!-- Bank Transfer Details (For Manual Payment) -->
-            <div class="mt-6 text-xs">
-                <div class="flex items-center gap-1.5 font-mono uppercase font-bold text-slate-400 mb-3 text-[10px] tracking-wider">
-                    <iconify-icon icon="solar:card-transfer-bold" class="text-sky-600 text-sm"></iconify-icon>
-                    <span>Rekening Resmi Pembayaran Transfer Bank</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    @foreach($bankAccounts as $bank)
-                        <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="font-heading font-bold text-slate-800 text-xs">{{ $bank['bank_name'] }}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5 truncate">a.n. {{ $bank['account_name'] }}</div>
-                            </div>
-                            <div class="font-mono text-sky-700 bg-sky-50 border border-sky-200/80 px-2.5 py-1 rounded-lg font-extrabold text-xs sm:text-sm shrink-0">
-                                {{ $bank['account_number'] }}
-                            </div>
-                        </div>
-                    @endforeach
                 </div>
             </div>
 
