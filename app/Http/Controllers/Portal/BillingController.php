@@ -9,8 +9,11 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class BillingController extends Controller
 {
@@ -142,14 +145,17 @@ class BillingController extends Controller
         }
 
         // Validasi urutan pembayaran (FIFO): Pelanggan wajib melunasi tunggakan tertua terlebih dahulu
-        $unpaidInvoices = $customer->billingLayanan->where('is_paid', false)->sortBy(function ($inv) {
-            $year = (int) ($inv->tahun_tagihan ?: 2026);
-            $month = (int) ($inv->bulan_tagihan ?: 1);
-            $date = $inv->date_create ? $inv->date_create->timestamp : 0;
-            return sprintf('%04d%02d_%012d', $year, $month, $date);
-        })->values();
+        $oldestUnpaid = BillingLayanan::where('nomor_internet', $customer->customer_id)
+            ->where('status_bill_lay', '!=', '15')
+            ->get()
+            ->sortBy(function ($inv) {
+                $year = (int) ($inv->tahun_tagihan ?: 2026);
+                $month = (int) ($inv->bulan_tagihan ?: 1);
+                $date = $inv->date_create ? $inv->date_create->timestamp : 0;
+                return sprintf('%04d%02d_%012d', $year, $month, $date);
+            })
+            ->first();
 
-        $oldestUnpaid = $unpaidInvoices->first();
         if ($oldestUnpaid && $oldestUnpaid->kode_billing_layanan !== $invoice->kode_billing_layanan) {
             return back()->withErrors(['transfer' => "Pembayaran harus berurutan. Harap selesaikan tagihan tertua Anda terlebih dahulu (#{$oldestUnpaid->invoice_number} - Periode {$oldestUnpaid->period})."]);
         }
@@ -187,53 +193,68 @@ class BillingController extends Controller
 
         // Update invoice di IMS v3 menjadi metode transfer (payment_type = '2') & simpan bank tujuan di trx_billing_layanan
         try {
-            // Pastikan kolom destination_bank ada di tabel trx_billing_layanan IMS jika belum ada
-            if (\Illuminate\Support\Facades\Schema::connection('ims')->hasTable('trx_billing_layanan') && 
-                !\Illuminate\Support\Facades\Schema::connection('ims')->hasColumn('trx_billing_layanan', 'destination_bank')) {
-                \Illuminate\Support\Facades\DB::connection('ims')->statement("ALTER TABLE trx_billing_layanan ADD COLUMN destination_bank VARCHAR(255) NULL AFTER payment_type;");
-            }
+            $hasImsDestBank = Cache::rememberForever('schema_ims_trx_billing_dest_bank_v1', function () {
+                if (!Schema::connection('ims')->hasTable('trx_billing_layanan')) {
+                    return false;
+                }
+                if (!Schema::connection('ims')->hasColumn('trx_billing_layanan', 'destination_bank')) {
+                    DB::connection('ims')->statement("ALTER TABLE trx_billing_layanan ADD COLUMN destination_bank VARCHAR(255) NULL AFTER payment_type;");
+                }
+                return true;
+            });
 
             $updateData = [
                 'payment_type' => '2',
-                'date_update' => \Carbon\Carbon::now(),
+                'date_update' => Carbon::now(),
             ];
 
-            if ($destBank) {
+            if ($destBank && $hasImsDestBank) {
                 $updateData['destination_bank'] = $destBank;
             }
 
             $invoice->update($updateData);
 
-            // Catat log billing di IMS jika tabel ada
-            if (\Illuminate\Support\Facades\Schema::connection('ims')->hasTable('trx_billing_layanan_log')) {
-                \Illuminate\Support\Facades\DB::connection('ims')->table('trx_billing_layanan_log')->insert([
+            // Catat log billing di IMS jika tabel ada (cek skema di-cache agar upload cepat)
+            $hasImsLogTable = Cache::rememberForever('schema_ims_trx_billing_log_exists_v1', function () {
+                return Schema::connection('ims')->hasTable('trx_billing_layanan_log');
+            });
+
+            if ($hasImsLogTable) {
+                DB::connection('ims')->table('trx_billing_layanan_log')->insert([
                     'kode_billing_lay_log' => 'LOG-' . uniqid(),
                     'kode_billing_layanan' => $invoice->kode_billing_layanan,
                     'status_bill_lay' => $invoice->status_bill_lay ?? '13',
                     'note_billing_lay' => "Customer mengunggah bukti transfer via Portal Pelanggan ({$customer->name})" . ($destBank ? " - {$destBank}" : ''),
-                    'date_create' => \Carbon\Carbon::now()->toDateTimeString(),
+                    'date_create' => Carbon::now()->toDateTimeString(),
                     'user_create' => 'PORTAL_CUSTOMER',
                     'hide' => '0',
                 ]);
             }
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Gagal update trx_billing_layanan invoice IMS: ' . $e->getMessage());
+            Log::warning('Gagal update trx_billing_layanan invoice IMS: ' . $e->getMessage());
         }
 
         // Simpan data konfirmasi pembayaran di database lokal ptmsn
         try {
-            // Pastikan kolom destination_bank ada di tabel payment_confirmations jika tabel sudah ada
-            if (\Illuminate\Support\Facades\Schema::hasTable('payment_confirmations')) {
-                if (!\Illuminate\Support\Facades\Schema::hasColumn('payment_confirmations', 'destination_bank')) {
+            $localConfirmSchema = Cache::rememberForever('schema_local_payment_confirmations_v1', function () {
+                if (!Schema::hasTable('payment_confirmations')) {
+                    return ['exists' => false, 'has_dest_bank' => false];
+                }
+                $hasCol = Schema::hasColumn('payment_confirmations', 'destination_bank');
+                if (!$hasCol) {
                     try {
-                        \Illuminate\Support\Facades\Schema::table('payment_confirmations', function ($table) {
+                        Schema::table('payment_confirmations', function ($table) {
                             $table->string('destination_bank')->nullable()->after('customer_name');
                         });
+                        $hasCol = true;
                     } catch (\Throwable $colEx) {
                         Log::warning('Gagal auto-add kolom destination_bank di payment_confirmations: ' . $colEx->getMessage());
                     }
                 }
+                return ['exists' => true, 'has_dest_bank' => $hasCol];
+            });
 
+            if (!empty($localConfirmSchema['exists'])) {
                 $confirmationPayload = [
                     'customer_name' => $customer->name,
                     'proof_file' => $fullUrl,
@@ -242,7 +263,7 @@ class BillingController extends Controller
                     'verified_at' => null,
                 ];
 
-                if (\Illuminate\Support\Facades\Schema::hasColumn('payment_confirmations', 'destination_bank')) {
+                if (!empty($localConfirmSchema['has_dest_bank'])) {
                     $confirmationPayload['destination_bank'] = $destBank ?: null;
                 }
 

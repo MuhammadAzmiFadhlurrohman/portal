@@ -451,25 +451,33 @@
                                     fileSize: null,
                                     isImage: false,
                                     isPdf: false,
-                                    handleFileSelect(e) {
-                                        const file = e.target.files[0];
-                                        if (!file) {
+                                    async handleFileSelect(e) {
+                                        const rawFile = e.target.files[0];
+                                        if (!rawFile) {
                                             this.resetFile();
                                             return;
                                         }
-                                        if (file.size > 5 * 1024 * 1024) {
-                                            alert('Ukuran file bukti transfer maksimal 5 MB. File yang Anda pilih berukuran ' + (file.size / 1024 / 1024).toFixed(2) + ' MB.\n\nTips: Silakan gunakan foto tangkapan layar (screenshot) bukti transfer m-Banking / struk agar ukurannya lebih kecil dan proses upload lancar.');
+                                        if (rawFile.size > 5 * 1024 * 1024) {
+                                            alert('Ukuran file bukti transfer maksimal 5 MB. File yang Anda pilih berukuran ' + (rawFile.size / 1024 / 1024).toFixed(2) + ' MB.\n\nTips: Silakan gunakan foto tangkapan layar (screenshot) bukti transfer m-Banking / struk agar ukurannya lebih kecil dan proses upload lancar.');
                                             this.resetFile();
                                             return;
                                         }
-                                        this.fileName = file.name;
-                                        this.fileSize = (file.size / 1024 / 1024).toFixed(2) + ' MB';
-                                        this.isImage = file.type.startsWith('image/');
-                                        this.isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                                        this.isImage = rawFile.type.startsWith('image/');
+                                        this.isPdf = rawFile.type === 'application/pdf' || rawFile.name.toLowerCase().endsWith('.pdf');
                                         if (this.isImage) {
-                                            this.filePreviewUrl = URL.createObjectURL(file);
+                                            this.filePreviewUrl = URL.createObjectURL(rawFile);
                                         } else {
                                             this.filePreviewUrl = null;
+                                        }
+                                        this.fileName = rawFile.name;
+                                        this.fileSize = (rawFile.size / 1024 / 1024).toFixed(2) + ' MB';
+
+                                        if (this.isImage && typeof window.compressProofImage === 'function') {
+                                            const optimized = await window.compressProofImage(rawFile, e.target);
+                                            if (optimized && optimized.size < rawFile.size) {
+                                                this.fileName = optimized.name;
+                                                this.fileSize = (optimized.size / 1024 / 1024).toFixed(2) + ' MB';
+                                            }
                                         }
                                     },
                                     resetFile() {
@@ -1057,20 +1065,33 @@
                     modalFileSize: null,
                     isModalImage: false,
                     isModalPdf: false,
-                    handleModalFile(e) {
-                        const file = e.target.files[0];
-                        if (!file) {
+                    async handleModalFile(e) {
+                        const rawFile = e.target.files[0];
+                        if (!rawFile) {
                             this.resetModalFile();
                             return;
                         }
-                        this.modalFileName = file.name;
-                        this.modalFileSize = (file.size / 1024 / 1024).toFixed(2) + ' MB';
-                        this.isModalImage = file.type.startsWith('image/');
-                        this.isModalPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                        if (rawFile.size > 5 * 1024 * 1024) {
+                            alert('Ukuran file bukti transfer maksimal 5 MB. File yang Anda pilih berukuran ' + (rawFile.size / 1024 / 1024).toFixed(2) + ' MB.\n\nTips: Silakan gunakan foto tangkapan layar (screenshot) bukti transfer m-Banking / struk agar ukurannya lebih kecil dan proses upload lancar.');
+                            this.resetModalFile();
+                            return;
+                        }
+                        this.isModalImage = rawFile.type.startsWith('image/');
+                        this.isModalPdf = rawFile.type === 'application/pdf' || rawFile.name.toLowerCase().endsWith('.pdf');
                         if (this.isModalImage) {
-                            this.modalFilePreviewUrl = URL.createObjectURL(file);
+                            this.modalFilePreviewUrl = URL.createObjectURL(rawFile);
                         } else {
                             this.modalFilePreviewUrl = null;
+                        }
+                        this.modalFileName = rawFile.name;
+                        this.modalFileSize = (rawFile.size / 1024 / 1024).toFixed(2) + ' MB';
+
+                        if (this.isModalImage && typeof window.compressProofImage === 'function') {
+                            const optimized = await window.compressProofImage(rawFile, e.target);
+                            if (optimized && optimized.size < rawFile.size) {
+                                this.modalFileName = optimized.name;
+                                this.modalFileSize = (optimized.size / 1024 / 1024).toFixed(2) + ' MB';
+                            }
                         }
                     },
                     resetModalFile() {
@@ -1250,6 +1271,70 @@
 
 @push('scripts')
 <script>
+    // Kompresi gambar bukti transfer otomatis di browser agar upload super cepat (khusus foto HP > 350KB)
+    window.compressProofImage = async function(file, inputEl) {
+        try {
+            if (!file || !file.type.startsWith('image/') || file.size <= 350 * 1024 || typeof DataTransfer === 'undefined') {
+                return file;
+            }
+
+            const img = await new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const image = new Image();
+                image.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(image);
+                };
+                image.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('Image load failed'));
+                };
+                image.src = url;
+            });
+
+            const maxDim = 1400;
+            let width = img.naturalWidth || img.width;
+            let height = img.naturalHeight || img.height;
+
+            if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.80));
+            if (!blob || blob.size >= file.size) {
+                return file;
+            }
+
+            const baseName = file.name.replace(/\.[^/.]+$/, '');
+            const compressedFile = new File([blob], baseName + '.jpg', {
+                type: 'image/jpeg',
+                lastModified: Date.now()
+            });
+
+            if (inputEl) {
+                const dt = new DataTransfer();
+                dt.items.add(compressedFile);
+                inputEl.files = dt.files;
+            }
+
+            return compressedFile;
+        } catch (err) {
+            return file;
+        }
+    };
+
     async function payWithMidtrans(kodeBilling, btnId = null) {
         let btn = null;
         let originalContent = '';
