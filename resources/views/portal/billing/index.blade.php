@@ -440,7 +440,7 @@
 
                             <!-- Upload Proof Form (Simplified: Bukti & Catatan Saja with Live Preview) -->
                             <form 
-                                action="{{ route('portal.billing.transfer.confirm', urlencode($currentInvoice->kode_billing_layanan)) }}" 
+                                action="{{ route('portal.billing.transfer.confirm.direct') }}" 
                                 method="POST" 
                                 enctype="multipart/form-data" 
                                 class="space-y-3 pt-2 border-t border-slate-100"
@@ -501,6 +501,7 @@
                                 @submit="handleSubmit($event)"
                             >
                                 @csrf
+                                <input type="hidden" name="kode_billing" value="{{ $currentInvoice->kode_billing_layanan }}">
                                 <!-- Section Header: Judul Utama Konfirmasi Transfer -->
                                 <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
@@ -1054,7 +1055,7 @@
 
             <!-- Upload Form with Live Preview -->
             <form 
-                :action="`{{ url('/portal/tagihan') }}/${encodeURIComponent(modalInvoiceCode)}/transfer-confirm`" 
+                action="{{ route('portal.billing.transfer.confirm.direct') }}" 
                 method="POST" 
                 enctype="multipart/form-data" 
                 class="space-y-2.5 pt-0.5"
@@ -1115,6 +1116,7 @@
                 @submit="handleModalSubmit($event)"
             >
                 @csrf
+                <input type="hidden" name="kode_billing" :value="modalInvoiceCode">
                 <!-- Subjudul 1: Dropdown Pilihan Transfer Kemana -->
                 <div class="space-y-1">
                     <label class="block text-slate-700 text-xs font-semibold">

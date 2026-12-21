@@ -124,6 +124,19 @@ class BillingController extends Controller
     }
 
     /**
+     * Proses Upload Bukti Pembayaran Transfer Bank Manual (tanpa kode invoice di URL agar aman dari Apache %2F)
+     */
+    public function confirmTransferDirect(Request $request)
+    {
+        $kodeBilling = trim((string) $request->input('kode_billing', ''));
+        if ($kodeBilling === '') {
+            return back()->withErrors(['transfer' => 'Kode tagihan tidak valid.']);
+        }
+
+        return $this->confirmTransfer($request, $kodeBilling);
+    }
+
+    /**
      * Proses Upload Bukti Pembayaran Transfer Bank Manual
      */
     public function confirmTransfer(Request $request, string $invoiceCode)
