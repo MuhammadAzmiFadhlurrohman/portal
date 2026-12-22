@@ -35,24 +35,6 @@
                         <span class="w-1.5 h-1.5 rounded-full {{ $customer->status_reg_dot_class }} shrink-0"></span>
                         <span>{{ $customer->status_reg_label }}</span>
                     </span>
-
-                    <!-- Email Verification Status Badge / Trigger -->
-                    @if(!empty($customer->email))
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border text-[10.5px] sm:text-xs font-semibold bg-emerald-500/15 border-emerald-400/35 text-emerald-300 backdrop-blur-md shadow-2xs shrink-0" title="{{ $customer->email }}">
-                            <iconify-icon icon="solar:verified-check-bold" class="text-emerald-400 text-xs shrink-0"></iconify-icon>
-                            <span>Terverifikasi</span>
-                        </span>
-                    @else
-                        <a 
-                            href="{{ route('portal.profile') }}"
-                            class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border text-[10.5px] sm:text-xs font-semibold bg-amber-500/15 border-amber-400/35 text-amber-300 hover:bg-amber-500/25 transition-all backdrop-blur-md shadow-2xs cursor-pointer shrink-0"
-                            title="Klik untuk melengkapi email di profil"
-                        >
-                            <iconify-icon icon="solar:letter-bold" class="text-amber-400 text-xs shrink-0"></iconify-icon>
-                            <span>Verifikasi Email</span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
-                        </a>
-                    @endif
                 </div>
 
                 <!-- Right: Desktop Membership Tenure Pill -->
